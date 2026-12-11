@@ -15,37 +15,28 @@ const md = MarkdownIt({
     html: true,
 });
 
+const imageUrlRoot = 'https://img.hellogithub.com';
+
+const formatCount = (count: number) => count?.toLocaleString() ?? '0';
+
 const renderVolume = (data) =>
     renderToString(
         <>
             {data?.map((category) => (
                 <div>
-                    <h1>{category.category_name}</h1>
+                    <h2>{category.category_name}</h2>
                     {category.items?.map((item) => (
                         <div>
-                            <h2>
+                            <h3>
                                 <a href={item.github_url}>{item.name}</a>
-                            </h2>
-                            <table>
-                                <tbody>
-                                    <tr>
-                                        <th>Stars</th>
-                                        <td>{item.stars}</td>
-                                    </tr>
-                                    <tr>
-                                        <th>Forks</th>
-                                        <td>{item.forks}</td>
-                                    </tr>
-                                    <tr>
-                                        <th>Watch</th>
-                                        <td>{item.watch}</td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                            </h3>
+                            <p>
+                                ⭐ {formatCount(item.stars)} · Fork {formatCount(item.forks)} · Watch {formatCount(item.watch)}
+                            </p>
                             <p>{item.description ? raw(md.render(item.description)) : null}</p>
-                            {item.image_url ? (
+                            {item.image_path ? (
                                 <figure>
-                                    <img src={item.image_url} />
+                                    <img src={`${imageUrlRoot}${item.image_path}`} alt={item.name} />
                                 </figure>
                             ) : null}
                         </div>
@@ -80,7 +71,7 @@ async function handler(ctx) {
         async (volume) => {
             const current = volume.num;
             const currentUrl = `${rootUrl}/periodical/volume/${current}`;
-            const key = `hellogithub:${currentUrl}`;
+            const key = `hellogithub:volume-layout-3:${currentUrl}`;
             return await cache.tryGet(
                 key,
                 async () => {

@@ -2,7 +2,7 @@ import { load } from 'cheerio';
 
 import type { Route } from '@/types';
 
-import { baseURL, get } from './utils';
+import { baseURL, getWithBrowser } from './utils';
 
 export const route: Route = {
     path: '/software/:name/:routeParams?',
@@ -11,7 +11,7 @@ export const route: Route = {
     parameters: { name: 'Software name', routeParams: 'Filters of software type' },
     features: {
         requireConfig: false,
-        requirePuppeteer: false,
+        requirePuppeteer: true,
         antiCrawler: true,
         supportBT: false,
         supportPodcast: false,
@@ -34,7 +34,7 @@ async function handler(ctx) {
     const query = new URLSearchParams(ctx.req.param('routeParams'));
     const link = `https://alternativeto.net/software/${name}/?${query.toString()}`;
 
-    const html = await get(link);
+    const html = await getWithBrowser(link);
     const $ = load(html);
 
     return {
