@@ -3,6 +3,7 @@
 .devenv
 .direnv
 .env
+.env.local
 .eslintcache
 .idea
 .log

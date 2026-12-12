@@ -48,6 +48,20 @@ type TopicDetails = Pick<DataItem, 'description' | 'author' | 'pubDate'>;
 type ReplyCollection = {
     replies: V2exReply[];
 };
+type TopicSummary = {
+    title: string;
+    link: string;
+    guid: string;
+    category?: string[];
+};
+type Topic = {
+    id: number;
+    title: string;
+    url: string;
+    node?: {
+        title?: string;
+    };
+};
 
 async function handler(ctx) {
     const tabid = ctx.req.param('tabid');
@@ -55,32 +69,47 @@ async function handler(ctx) {
     const pageUrl = `${host}/?tab=${tabid}`;
     const commentLimit = Math.max(0, Number.parseInt(ctx.req.query('comments') ?? '') || DEFAULT_COMMENT_LIMIT);
 
-    const response = await got({
-        method: 'get',
-        url: pageUrl,
-        headers: {
-            'user-agent': config.ua,
-        },
-    });
+    const listApiType = ['hot', 'latest'].includes(tabid) ? tabid : undefined;
+    const response = listApiType
+        ? await got(`https://www.v2ex.com/api/topics/${listApiType}.json`, {
+              headers: {
+                  'user-agent': config.ua,
+              },
+          })
+        : await got({
+              method: 'get',
+              url: pageUrl,
+              headers: {
+                  'user-agent': config.ua,
+              },
+          });
 
-    const $ = load(response.data);
     const limit = getRouteLimit(ctx, 10);
-    const list = $('span.item_title > a')
-        .toArray()
-        .slice(0, limit)
-        .map((link) => {
-            const href = $(link).attr('href')!.replace(/#.*$/, '');
-            return {
-                title: $(link).text(),
-                link: `${host}${href}`,
-                guid: href.match(/\/t\/(\d+)/)?.[1],
-                category: $(link)
-                    .closest('.cell')
-                    .find('a.node')
-                    .toArray()
-                    .map((node) => $(node).text()),
-            };
-        });
+    const listDocument = listApiType ? undefined : load(response.data);
+    const list: TopicSummary[] = listApiType
+        ? (response.data as Topic[]).slice(0, limit).map((topic) => ({
+              title: topic.title,
+              link: topic.url,
+              guid: String(topic.id),
+              category: topic.node?.title ? [topic.node.title] : undefined,
+          }))
+        : listDocument!('span.item_title > a')
+              .toArray()
+              .slice(0, limit)
+              .map((element) => {
+                  const link = listDocument!(element);
+                  const href = link.attr('href')!.replace(/#.*$/, '');
+                  return {
+                      title: link.text(),
+                      link: `${host}${href}`,
+                      guid: href.match(/\/t\/(\d+)/)?.[1] ?? href.split('/').at(-1)!,
+                      category: link
+                          .closest('.cell')
+                          .find('a.node')
+                          .toArray()
+                          .map((node) => listDocument!(node).text()),
+                  };
+              });
 
     const items = await pMap(
         list,
